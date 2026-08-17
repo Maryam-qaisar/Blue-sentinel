@@ -1,0 +1,292 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Blue Sentinel</title>
+
+<style>
+  body {
+    margin: 0;
+    font-family: Arial;
+    background: #020d18;
+    color: #c8e6ff;
+    text-align: center;
+  }
+
+  .center {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+
+  .card {
+    background: #071929;
+    padding: 25px;
+    border: 1px solid #0d4a7a;
+    border-radius: 8px;
+    width: 90%;
+    max-width: 500px;
+  }
+
+  button {
+    padding: 10px 15px;
+    margin: 10px;
+    background: transparent;
+    border: 1px solid #00aaff;
+    color: #00aaff;
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: #00aaff;
+    color: black;
+  }
+
+  input {
+    width: 80%;
+    padding: 10px;
+    margin: 10px;
+    background: #0b2235;
+    border: 1px solid #0d4a7a;
+    color: white;
+  }
+
+  .hidden { display: none; }
+
+  .result {
+    margin-top: 15px;
+    text-align: left;
+    background: #0b2235;
+    padding: 10px;
+    border-left: 3px solid #00aaff;
+  }
+
+  .back {
+    margin-top: 10px;
+    font-size: 12px;
+    cursor: pointer;
+    color: #4a7fa8;
+  }
+
+  .error { color: #ff3c5a; }
+</style>
+</head>
+
+<body>
+
+<!-- START SCREEN -->
+<div id="start" class="center">
+  <div class="card">
+    <h1>Blue Sentinel</h1>
+    <p>Cybersecurity Intelligence System</p>
+    <button onclick="showMenu()">Click to Start</button>
+  </div>
+</div>
+
+<!-- MENU -->
+<div id="menu" class="center hidden">
+  <div class="card">
+    <h2>Select Module</h2>
+    <button onclick="openModule('password')">Password Auditor</button>
+    <button onclick="openModule('threat')">Threat Lookup</button>
+    <button onclick="openModule('log')">Log Analyzer</button>
+  </div>
+</div>
+
+<!-- PASSWORD -->
+<div id="password" class="center hidden">
+  <div class="card">
+    <h2>Password Auditor</h2>
+    <input type="password" id="pw-input" placeholder="Enter password"/>
+    <button onclick="auditPassword()">Check</button>
+    <div id="pw-result" class="result"></div>
+    <div class="back" onclick="back()">← Back</div>
+  </div>
+</div>
+
+<!-- THREAT -->
+<div id="threat" class="center hidden">
+  <div class="card">
+    <h2>Threat Lookup</h2>
+    <input type="text" id="ip-input" placeholder="Enter IP"/>
+    <button onclick="lookupIP()">Scan</button>
+    <div id="ip-result" class="result"></div>
+    <div class="back" onclick="back()">← Back</div>
+  </div>
+</div>
+
+<!-- Log -->
+<div id="log" class="center hidden">
+  <div class="card">
+    <h2>Log Analyzer & Anomaly Hunter</h2>
+    <input
+    type="file"
+    id="log-file"
+    accept=".log,.txt">
+    <button onclick="analyzeLog()">
+      Analyze
+    </button>
+    <div id="log-result" class="result"></div>
+    <div class="back" onclick="back()">
+      <-- Back
+    </div>
+  </div>
+</div>
+
+<script>
+
+const API = "http://localhost:8000";
+
+function showMenu() {
+  document.getElementById("start").classList.add("hidden");
+  document.getElementById("menu").classList.remove("hidden");
+}
+
+function openModule(name) {
+  document.getElementById("menu").classList.add("hidden");
+  document.getElementById(name).classList.remove("hidden");
+}
+
+function back() {
+  document.querySelectorAll(".center").forEach(el => el.classList.add("hidden"));
+  document.getElementById("menu").classList.remove("hidden");
+}
+
+/* ---------------- PASSWORD ---------------- */
+async function auditPassword() {
+  const pw = document.getElementById('pw-input').value.trim();
+  const out = document.getElementById('pw-result');
+
+  out.innerHTML = "";
+
+  if (!pw) return out.innerHTML = "<span class='error'>Enter password</span>";
+
+  try {
+    const res = await fetch(`${API}/password/check-password`, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ password: pw })
+    });
+
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail);
+
+    out.innerHTML = `
+      <b>Strength:</b> ${d.strength}<br>
+      <b>Score:</b> ${d.score}<br>
+      <b>Breached:</b> ${d.breached}<br>
+      <b>Breach Count:</b> ${d.breach_count}<br>
+      <b>Feedback:</b><br>
+      ${d.feedback.map(f => "• " + f).join("<br>")}
+    `;
+
+  } catch (e) {
+    out.innerHTML = "<span class='error'>" + e.message + "</span>";
+  }
+}
+
+/* ---------------- THREAT ---------------- */
+async function lookupIP() {
+  const ip = document.getElementById('ip-input').value.trim();
+  const out = document.getElementById('ip-result');
+
+  out.innerHTML = "";
+
+  if (!ip) return out.innerHTML = "<span class='error'>Enter IP</span>";
+
+  try {
+    const res = await fetch(`${API}/threat/threat-intel/ip`, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ ip })
+    });
+
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail);
+
+    out.innerHTML = `
+      <b>IP:</b> ${d.ip}<br>
+      <b>Score:</b> ${d.severity_score}<br>
+      <b>Level:</b> ${d.severity_level}<br>
+      <b>Country:</b> ${d.country}<br>
+      <b>ISP:</b> ${d.isp}<br>
+      <b>Reports:</b> ${d.total_reports}<br><br>
+
+      <b>Reasons:</b><br>
+      ${d.threat_reasons.map(r => "• " + r).join("<br>")}
+    `;
+
+  } catch (e) {
+    out.innerHTML = "<span class='error'>" + e.message + "</span>";
+  }
+}
+
+/* ---------------- LOG ---------------- */
+async function analyzeLog() {
+  alert("Log function running");
+
+  const fileInput =
+    document.getElementById("log-file");
+
+  const result =
+    document.getElementById("log-result");
+
+  result.innerHTML = "";
+
+  if (!fileInput.files.length) {
+    result.innerHTML =
+      "<span class='error'>Select a log file</span>";
+    return;
+  }
+
+  const formData = new FormData();
+
+  formData.append(
+    "file",
+    fileInput.files[0]
+  );
+
+  try {
+
+    const response = await fetch(
+      `${API}/log/analyze-log`,
+      {
+        method: "POST",
+        body: formData
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok)
+      throw new Error(data.detail);
+
+    result.innerHTML = `
+      <b>Risk Level:</b> ${data.risk_level}<br><br>
+
+      <b>Failed Logins:</b> ${data.failed_logins}<br>
+      <b>Warnings:</b> ${data.warnings}<br>
+      <b>Errors:</b> ${data.errors}<br><br>
+
+      <b>Findings:</b><br>
+      ${data.findings.map(
+        f => "• " + f
+      ).join("<br>")}
+    `;
+
+  } catch(err) {
+
+    result.innerHTML =
+      "<span class='error'>" +
+      err.message +
+      "</span>";
+  }
+}
+
+</script>
+
+</body>
+</html>
